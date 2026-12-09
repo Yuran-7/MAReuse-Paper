@@ -1,6 +1,6 @@
 %File: SupplementaryMaterial2027.tex
 \documentclass[letterpaper]{article} % DO NOT CHANGE THIS
-\usepackage[submission]{aaai2027}  % DO NOT CHANGE THIS
+\usepackage{aaai2027}  % DO NOT CHANGE THIS
 % The serif, sans-serif, and monospaced fonts are loaded automatically by
 % aaai2027.sty (newtxtext, helvet, courier). DO NOT add font packages.
 \usepackage[hyphens]{url}  % DO NOT CHANGE THIS
@@ -58,7 +58,7 @@
 }
 \setcounter{secnumdepth}{2}
 
-% Supplementary material is submitted as a separate anonymous PDF.
+% Supplementary material is compiled as a separate PDF.
 % Use appendix-style counters to avoid collisions with the main paper.
 \renewcommand{\thesection}{\Alph{section}}
 \renewcommand{\thetable}{\thesection.\arabic{table}}
@@ -72,8 +72,19 @@
 
 \title{Supplementary Material for\\
 MAReuse: Computation Reuse for Efficient Multi-Agent LLM Inference}
-\author{Anonymous Submission}
-\affiliations{}
+\author{
+    Shihuan Yu\textsuperscript{\rm 1},
+    Kaiwen Yang\textsuperscript{\rm 1},
+    Ming Dong\textsuperscript{\rm 2},
+    Haixin Wang\textsuperscript{\rm 2},
+    Bolong Zheng\textsuperscript{\rm 1}
+}
+\affiliations{
+    \textsuperscript{\rm 1}Huazhong University of Science and Technology\\
+    \textsuperscript{\rm 2}Wuhan University of Technology\\
+    \{shihuanyu, kaiwenyang, bolongzheng\}@hust.edu.cn\\
+    \{mingdong, hxwang\}@whut.edu.cn
+}
 
 \begin{document}
 
@@ -81,15 +92,15 @@ MAReuse: Computation Reuse for Efficient Multi-Agent LLM Inference}
 
 \section*{Appendix}
 
-This supplementary material provides additional technical details, experimental settings, prompt templates, and extended results for the anonymous AAAI-27 submission ``MAReuse: Computation Reuse for Efficient Multi-Agent LLM Inference.'' The main paper is self-contained; the material here is intended to support reproducibility and further analysis.
+This supplementary material provides additional technical details, experimental settings, prompt templates, and extended results for the AAAI-27 paper ``MAReuse: Computation Reuse for Efficient Multi-Agent LLM Inference.'' The main paper is self-contained; the material here is intended to support reproducibility and further analysis.
 
 \section{Additional Method Details}
 
-This section presents additional implementation details of MAReuse. For MAReuse-D, we first describe online construction of the local suffix automaton and its runtime retrieval and update operations, then introduce the role-aware global index and the complete decoding procedure. Finally, we discuss the memory scope and scaling of the objects retained by both MAReuse-P and MAReuse-D.
+This section presents additional implementation details of MAReuse. For MAReuse-D, we first describe online construction of the local suffix automaton and its runtime retrieval and update operations, then introduce the role-aware global index and the complete decoding procedure. Finally, we discuss the memory footprint of MAReuse-P and MAReuse-D and how it scales.
 
 \subsection{Suffix Automaton Indexing}
 
-A suffix automaton (SAM) is a compact deterministic automaton that represents every substring of a sequence. A transition appends one token to the current match, while a suffix link connects a state to its longest proper suffix. Despite representing all substrings, a SAM built from $n$ tokens contains only $O(n)$ states and can be constructed online, as summarized in Algorithm~\ref{alg:sam-build}.
+A suffix automaton (SAM) is a compact deterministic automaton that represents every substring of a sequence. A transition appends one token to the current match, whereas the suffix link of a state points to the state representing the longest proper suffix of that state's longest string. Despite representing all substrings, a SAM built from $n$ tokens contains only $O(n)$ states and can be constructed online, as summarized in Algorithm~\ref{alg:sam-build}.
 
 The main reason we use a SAM is its ability to adapt the matched context length to each query. Responses from different agents within the same sample often share only partial local contexts. By tracking the longest suffix present in the history and following suffix links when backoff is needed, the SAM preserves the longest valid match, whereas fixed-anchor matching relies on a small set of predefined lengths and may miss reusable continuations.
 
@@ -155,7 +166,7 @@ tokens \texttt{ABC} as the continuation.
 
 Algorithm~\ref{alg:sam-query} summarizes the local retrieval and online update procedure. During decoding, the cursor $(s,\ell)$ denotes the longest suffix of the current context found in the history: $s$ is its SAM state and $\ell$ its actual length. Both are needed because one state can represent several lengths. Given a token $z$, \textsc{Transfer} updates the cursor to the longest suffix ending in $z$ that occurs in the indexed history. If the current state has no transition for $z$, it follows suffix links to shorter suffixes and tests $z$ again. In contrast, $last$ is the construction pointer maintained by \textsc{Extend}: it identifies the SAM state representing the complete indexed history and serves as the starting point when a new token is inserted.
 
-To retrieve a draft, \textsc{Retrieve} passes $z$ and the current cursor to \textsc{Transfer}, storing the result in a temporary cursor $(q,m)$ so that the original cursor remains unchanged. It returns no draft if the resulting match length $m$ is below $\ell_{\min}$. Otherwise, $S[q].\mathrm{minEnd}$ locates a representative occurrence from which up to $K$ continuation tokens are read. The target model subsequently verifies the retrieved draft. After verification, \textsc{Commit} processes accepted tokens in order: each advances the cursor through \textsc{Transfer} before insertion through \textsc{Extend}, preventing self-match. The cycle is \emph{retrieve $\rightarrow$ verify $\rightarrow$ transfer $\rightarrow$ extend}.
+To retrieve a draft, \textsc{Retrieve} passes $z$ and the current cursor to \textsc{Transfer}, storing the result in a temporary cursor $(q,m)$ so that the original cursor remains unchanged. It returns no draft if the resulting match length $m$ is below $\ell_{\min}$. Otherwise, $S[q].\mathrm{minEnd}$ locates a representative occurrence from which up to $K$ continuation tokens are read and appended to $z$ to form the draft. The target model subsequently verifies the retrieved draft. After verification, \textsc{Commit} processes accepted tokens in order: each advances the cursor through \textsc{Transfer} before insertion through \textsc{Extend}, preventing self-match. The cycle is \emph{retrieve $\rightarrow$ verify $\rightarrow$ transfer $\rightarrow$ extend}.
 
 \begin{figure}[t]
 \begin{algbox}{Online SAM Retrieval and Update}
@@ -177,7 +188,7 @@ To retrieve a draft, \textsc{Retrieve} passes $z$ and the current cursor to \tex
 	\textbf{end function}\\[2pt]
 	\textbf{function} Retrieve\\
 	\algindent \textbf{Input:} SAM $S$, history $T$, cursor $(s,\ell)$, candidate $z$\\
-	\algindent \textbf{Parameters:} draft length $K$, threshold $\ell_{\min}$\\
+	\algindent \textbf{Parameters:} continuation length $K$, threshold $\ell_{\min}$\\
 	\algindent $(q,m) \leftarrow \mathrm{Transfer}(S,z,s,\ell)$\\
 	\algindent \textbf{if} $m<\ell_{\min}$ \textbf{then return} $\varnothing,m$\\
 	\algindent \textbf{while} $S[q].\mathrm{link} \ne S.\mathrm{root}$ and
@@ -185,8 +196,8 @@ To retrieve a draft, \textsc{Retrieve} passes $z$ and the current cursor to \tex
 	\algindenttwo $q \leftarrow S[q].\mathrm{link}$\\
 	\algindent \textbf{end while}\\
 	\algindent $p \leftarrow S[q].\mathrm{minEnd}$\\
-	\algindent $d \leftarrow [z] \,\Vert\, T[p+1:p+K-1]$\\
-	\algindent Pad or truncate $d$ to length $K$\\
+	\algindent $c \leftarrow T[p+1:p+K+1]$\\
+	\algindent Pad or truncate $c$ to length $K$; $d \leftarrow [z] \,\Vert\, c$\\
 	\algindent \textbf{Output:} draft $d$, matching length $m$\\
 	\textbf{end function}\\[2pt]
 	\textbf{function} Commit\\
@@ -202,22 +213,22 @@ To retrieve a draft, \textsc{Retrieve} passes $z$ and the current cursor to \tex
 
 \begin{figure*}[t]
     \centering
-    \includegraphics[width=0.98\textwidth]{"Figures/global index version 2.pdf"}
-    \caption{Organization and pruning of the role-aware global index. Queries select a role, back off from longer to shorter anchors, and draft from the latest span associated with the matched anchor.}
+    \includegraphics[width=0.98\textwidth]{"Figures/global index.pdf"}
+    \caption{Organization and pruning of the role-aware global index.}
     \label{fig:global-span-index}
 \end{figure*}
 
 \subsection{Role-Aware Global Index}
 
-To reuse continuations across samples, MAReuse-D maintains a role-aware global index implemented as a hash-based span index. Figure~\ref{fig:global-span-index} illustrates its organization and optional pruning process. The index is organized as $G[r][L][a] \rightarrow \mathcal{L}$, where $r$ is an agent role, $L\in\{8,12,24\}$ is the anchor length, $a$ is an exact token anchor, and $\mathcal{L}$ is a bounded list of continuation entries. Each entry stores a tuple $(u,b,e)$ pointing to an eligible continuation $H_u[b:e]$ in source history $u$, with inclusive start $b$ and exclusive end $e$. This representation stores only a source identifier and two offsets rather than duplicating continuation tokens. When the same anchor is observed again, the new entry is added to the list, which is kept at a fixed maximum size.
+To reuse continuations across samples, MAReuse-D maintains a role-aware global index implemented as a hash-based span index. Figure~\ref{fig:global-span-index} illustrates its organization and optional pruning process. The index is organized as $G[r][L][a] \rightarrow \mathcal{L}$, where $r$ is an agent role, $L\in\{8,12,24\}$ is the anchor length, $a$ is an exact token anchor, and $\mathcal{L}$ is a bounded list of continuation entries. Each entry stores a tuple $(u,b,e)$ pointing to an eligible continuation $H_u[b:e]$ in source history $u$, with an inclusive start offset $b$ and an exclusive end offset $e$. This representation stores only a source identifier and two offsets rather than duplicating continuation tokens. When the same anchor is observed again, the new entry is added to the list, which is kept at a fixed maximum size.
 
-At lookup, the current role selects its partition and the index tries longer anchors first. For a matched anchor, MAReuse-D ranks the entries in its list using lightweight evidence such as past hit count, recency, and available continuation length, and returns the selected referenced span subject to the draft budget for $L$. The index also supports TTL-based cold-anchor pruning as an optional memory-control mechanism: singleton anchors that survive for a configured number of completed samples without being hit can be removed, while few-shot anchors and multi-entry lists are retained. Unless otherwise specified, our main experiments use the unpruned index to isolate the effect of cross-sample reuse from memory-reduction heuristics.
+During lookup, the current role selects its partition and the index tries longer anchors first. For a matched anchor, MAReuse-D ranks the entries in its list according to their historical hit counts and recent-update status, and returns the selected referenced span subject to the draft budget for $L$. The index also supports TTL-based cold-anchor pruning as an optional memory-control mechanism: singleton anchors that survive for a configured number of completed samples without being hit can be removed, while anchors with multiple entries are retained. Unless otherwise specified, our main experiments use the unpruned index to isolate the effect of cross-sample reuse from memory-reduction heuristics.
 
-The index is initially empty and persists across completed samples. After each sample finishes, its newly generated continuations are processed together and added to the index in a batch. This avoids repeated global-index updates during decoding and improves construction efficiency.
+The index is initially empty and persists across completed samples. After generation for a sample finishes, the sample's newly generated continuations are processed together and added to the index in a batch. This avoids repeated global-index updates during decoding and improves construction efficiency.
 
 \subsection{Collaborative Decoding Procedure}
 
-Algorithm~\ref{alg:collab-decoding} composes the preceding components. At each step, MAReuse-D first calls local \textsc{Retrieve} from Algorithm~\ref{alg:sam-query}; a match is valid only if it contains at least $\ell_{\min}$ exact tokens. Otherwise, it queries the role-aware global index using the longest available exact anchor. If neither linear source succeeds, it falls back to a logits-cache tree~\citep{DBLP:conf/acl/LuoWZZZ0X25}. Every selected draft is verified by the target model.
+Algorithm~\ref{alg:collab-decoding} composes the preceding components. At each step, MAReuse-D first calls the local \textsc{Retrieve} procedure from Algorithm~\ref{alg:sam-query}; a match is valid only if its length is at least $\ell_{\min}$. Otherwise, it queries the role-aware global index using the longest available exact anchor. If neither linear source succeeds, it falls back to a logits-cache tree~\citep{DBLP:conf/acl/LuoWZZZ0X25}. Every selected draft is verified by the target model.
 
 %The distinction between proposal and commitment is central: a retrieval hit only proposes tokens for verification. Only posterior-accepted tokens are appended to the generated history and committed to the sample-scoped SAM; their continuation entries are added to the global index after the sample completes. The logits cache is updated separately with top-$k$ target-model predictions from retained verified positions, which may include candidates that are not selected as output tokens. This update schedule supports three complementary forms of reuse. The local SAM captures cross-agent text overlap within the current input, the global index retrieves role-consistent continuations from completed inputs, and the logits cache reuses target-model candidate distributions as a role-agnostic fallback when no reliable exact match is available.
 
@@ -238,13 +249,13 @@ Algorithm~\ref{alg:collab-decoding} composes the preceding components. At each s
 	\algindenttwo Commit $(a_1,\ldots,a_u)$ to $S_{\mathrm{loc}}$ by \textsc{Transfer} then \textsc{Extend}, in order\\
 	\algindenttwo Update $C$ with the verified tokens and top-$k$ logits\\
 \algindent \textbf{end while}\\
-\algindent After the sample completes, insert role-separated accepted continuations into $G$\\
+\algindent After the sample completes, insert accepted continuations into $G$, partitioned by agent role\\
 \textbf{end function}
 \end{algbox}
 
 \subsection{Memory Scope and Scaling}
 
-\textbf{MAReuse-P.} Consider a transformer with $N$ layers, $n_{\mathrm{kv}}$ key/value heads, head dimension $d_h$, and hidden width $d$. For each token, the standard KV cache contains $2Nn_{\mathrm{kv}}d_h$ elements, accounting for both keys and values at every layer. MAReuse-P additionally retains one $d$-element hidden state at the input to the filter block for each reusable token. Both the KV cache and the additional hidden state use bf16 precision in our experiments. Taking Llama-3.1-8B-Instruct as an example, $N=32$, $n_{\mathrm{kv}}=8$, $d_h=128$, and $d=4096$. Its KV cache therefore contains 65,536 bf16 elements, or 128 KiB, per token, whereas the additional hidden state contains 4,096 bf16 elements, or 8 KiB. The additional storage is thus 6.25\% of the KV-only footprint. Following the prompt decomposition in Equation~1 of the main paper, hidden states for fixed segments $a_i$ remain cached across samples, while those for dynamic segments $z_i$ are released after the corresponding sample completes.
+\textbf{MAReuse-P.} Consider a transformer, and let $N$, $n_{\mathrm{kv}}$, $d_h$, and $d$ denote its number of layers, number of KV heads, head dimension, and hidden width, respectively. For each token, the standard KV cache contains $2Nn_{\mathrm{kv}}d_h$ elements, accounting for both keys and values at every layer. MAReuse-P additionally retains one $d$-element hidden state at the input to the filter block for each reusable token. Both the KV cache and the additional hidden state use bf16 precision in our experiments. Taking Llama-3.1-8B-Instruct as an example, $N=32$, $n_{\mathrm{kv}}=8$, $d_h=128$, and $d=4096$. Its KV cache therefore occupies 128 KiB per token, whereas the additional hidden state occupies 8 KiB. The additional storage is thus 6.25\% of the KV-only footprint. Following the prompt decomposition in Equation~1 of the main paper, hidden states for fixed segments $a_i$ remain cached across samples, while those for dynamic segments $z_i$ are released after the corresponding sample completes.
 
 \textbf{MAReuse-D.} Let $T$ denote the number of tokens generated in the current sample. The sample-local SAM contains $O(T)$ states and is released when the sample completes. Retaining the top-$k$ token ids and scores at verified positions requires $O(kT)$ space in the logits cache. The role-aware global index, in contrast, persists across samples and deliberately trades memory for retrieval time: once an exact anchor has been formed, hash-table lookup takes expected $O(1)$ time. Let $H$ denote the total number of history tokens retained from completed samples, $A$ the number of configured anchor lengths, $L_{\max}$ the maximum anchor length, and $C$ the maximum number of references stored for each anchor. Across all anchor lengths, at most $AH$ anchor occurrences are indexed. Storing their keys requires $O(AHL_{\max})$ space, and their bounded reference lists require $O(AHC)$ space. The resulting space complexity is therefore $O(AH(L_{\max}+C))$. In our five-agent workflow, the measured growth of the unpruned index is approximately 0.8 MB per completed sample. For memory-constrained settings, the optional TTL-based policy removes eligible cold entries, thereby further reducing memory usage.
 
@@ -255,11 +266,11 @@ This section describes the experimental setting used for the main results, inclu
 
 \subsection{Experimental Environment}
 
-All experiments are run on a server equipped with an Intel(R) Xeon(R) Platinum 8470Q CPU and a single NVIDIA GeForce RTX 4090 GPU. Model inference uses bfloat16 (bf16) precision on the GPU, with the same runtime precision and serving configuration applied to all methods. The software stack is PyTorch 2.11.0 with the CUDA 13.0 runtime and Transformers 4.50.2. In Transformers, we set the decoding temperature to 0 and use greedy decoding unless otherwise stated. All latency and throughput measurements use batch size 1. We use CUDA synchronization before and after timing.
+All experiments are run on a server equipped with an Intel(R) Xeon(R) Platinum 8470Q CPU and a single NVIDIA GeForce RTX 4090 GPU. Model inference uses bfloat16 (bf16) precision on the GPU, with the same runtime precision and serving configuration applied to all methods. The software stack is PyTorch 2.11.0 with the CUDA 13.0 runtime and Transformers 4.57.1. In Transformers, we set the decoding temperature to 0 and use greedy decoding unless otherwise stated. All latency and throughput measurements use batch size 1. We use CUDA synchronization before and after timing.
 
-\subsection{Dataset Sampling}
+\subsection{Evaluation Splits and Sampling}
 
-Following the evaluation protocol of KVCOMM~\citep{DBLP:journals/corr/abs-2510-12872}, we randomly sample evaluation instances from the original benchmark datasets to keep the exhaustive multi-agent evaluation across methods and workflow widths computationally manageable. Specifically, we sample 659 examples from the GSM8K test set, 153 questions from the MMLU test set, and 161 tasks from the HumanEval test set. Sampling is performed once before running the experiments and without replacement. We use the same fixed subset and evaluation order for every method and workflow width, so all reported comparisons are paired on identical inputs and no method-specific resampling is performed.
+We evaluate on the full test sets of GSM8K (1,319 examples) and HumanEval (164 tasks). For MMLU, following the evaluation protocol of KVCOMM~\citep{DBLP:journals/corr/abs-2510-12872}, we randomly sample 153 questions from the MMLU validation set to keep the exhaustive multi-agent evaluation across methods and workflow widths computationally manageable. Across all benchmarks, we use the same fixed evaluation sets and order for every method and workflow width, ensuring paired comparisons on identical inputs without method-specific resampling.
 
 \subsection{Repetition and Measurement Variability}
 
@@ -283,7 +294,7 @@ We compare MAReuse against performance bounds and state-of-the-art reuse methods
     \item \textbf{EPIC}~\citep{DBLP:conf/icml/HuHWWHZFCS025}: a position-independent context caching method that recomputes a fixed prefix window in each chunk. We implement the LegoLink correction with chunk size 16.
     \item \textbf{RelayCaching}~\citep{DBLP:journals/corr/abs-2603-13289}: a decode-to-prefill KV reuse method that transfers KV caches produced during upstream decoding and rectifies them with profiled layer-range and sparse-token correction. We use the recommended hyperparameters from the paper.
     \item \textbf{KVCOMM}~\citep{DBLP:journals/corr/abs-2510-12872}: a multi-agent KV communication framework that estimates prefix-conditioned KV offsets through similarity retrieval from role-specific anchor pools. We follow the default configuration of the original method and use an anchor pool size of 20 per agent role.
-    \item \textbf{MAReuse-P}: our method with only filter-layer corrected prefill reuse enabled. We use layer 6 for Llama-3.1-8B-Instruct and layer 7 for Qwen2.5-Coder-7B-Instruct. We use the same dataset-level ratio as the target cardinality for both the layer-1 initial selection and the filter-layer reselection; the identities of the selected tokens may change after filtering. Decoding remains standard autoregressive decoding, isolating the prefill component.
+    \item \textbf{MAReuse-P}: our method with only filter-layer corrected prefill reuse enabled. We use layer 6 as the filter layer for both Llama-3.1-8B-Instruct and Qwen2.5-Coder-7B-Instruct. We use the same dataset-level ratio as the target cardinality for both the layer-1 initial selection and the filter-layer reselection; the identities of the selected tokens may change after filtering. Decoding remains standard autoregressive decoding, isolating the prefill component.
 \end{itemize}
 
 \noindent\textbf{Decoding reuse methods.}
@@ -291,10 +302,8 @@ We compare MAReuse against performance bounds and state-of-the-art reuse methods
     \item \textbf{Token Recycling}~\citep{DBLP:conf/acl/LuoWZZZ0X25}: a training-free speculative decoding method that stores top-$k$ candidate tokens from prior decoding steps and retrieves a logits tree for tree-attention verification. Following the original paper, we use its fixed 81-node tree template.
     \item \textbf{SAM-Decoding}~\citep{DBLP:conf/acl/HuWZZLCZ25}: a suffix-automaton-based speculative decoding method that retrieves repeated suffix continuations as linear drafts. Following the original paper, we use its 61-token draft budget.
     \item \textbf{RACER}~\citep{DBLP:conf/acl/ZhangLZWZ26}: a retrieval-enhanced speculative decoding method that combines logits-tree candidates with Aho-Corasick matching. Following the original paper, we use a 61-token draft budget and an Aho-Corasick automaton budget of 10,000 nodes.
-	\item \textbf{MAReuse-D}: our method with only collaborative speculative decoding enabled, with normal prefill to isolate decoding acceleration. Local reuse uses a dynamic suffix automaton with minimum match length 5 and draft length up to 40. Global reuse uses role-aware anchors of lengths $\{8,12,24\}$, stores eligible continuation references, addresses up to 256 tokens per reference, and uses draft caps of 64, 128, and 256 tokens, respectively. The main experiments use the unpruned global index; the pruning rule described in the method details is an optional memory-control mechanism. If retrieval fails, the logits-cache fallback uses the fixed 81-node tree during the first 50 evaluated samples. These samples are part of the reported evaluation rather than a discarded warm-up set. MAReuse-D records only target-model-verified selected paths from these causally observed samples, then freezes a specialized 61-node template for subsequent samples; reference answers, correctness labels, and future samples are not used for specialization.
+	\item \textbf{MAReuse-D}: our method with only collaborative speculative decoding enabled, with normal prefill to isolate decoding acceleration. Local reuse uses a dynamic suffix automaton with minimum match length 5 and continuation length up to 40. Global reuse uses role-aware anchors of lengths $\{8,12,24\}$, stores eligible continuation references, addresses up to 256 tokens per reference, and uses draft caps of 64, 128, and 256 tokens, respectively. The main experiments use the unpruned global index; the pruning rule described in the method details is an optional memory-control mechanism. If retrieval fails, the logits-cache fallback uses the fixed 81-node tree during the first 50 evaluated samples. These samples are part of the reported evaluation rather than a discarded warm-up set. MAReuse-D records only target-model-verified selected paths from these causally observed samples, then freezes a specialized 61-node template for subsequent samples; reference answers, correctness labels, and future samples are not used for specialization.
 \end{itemize}
-
-For end-to-end evaluation, \textbf{MAReuse} enables both MAReuse-P and MAReuse-D. Prefill speedup is measured by time-to-first-token (TTFT), while decoding speed is reported as generated tokens per second and mean accepted tokens per verification step (MAT). All speculative methods use posterior verification by the same target model; draft tokens are never accepted solely because they were retrieved or cached. For a given benchmark, methods also share the same prompts, greedy target-model policy, stopping rule, maximum output length, and answer extraction. The reported configurations follow the default or recommended budgets of the original methods rather than a separate per-benchmark search on evaluation accuracy.
 
 \subsection{Workflow}
 
@@ -629,108 +638,59 @@ For HumanEval, agents collaborate on code generation and debugging. Downstream a
 
 \section{Additional Experiment Results}
 
-\subsection{Filter-Layer Selection on Qwen Models}
+\subsection{Filter-Layer Selection Across Model Families}
 
-The main paper selects the MAReuse-P filter layer through an offline evaluation on the target model. To evaluate whether this selection principle generalizes beyond the Llama-based settings, we conduct the same evaluation on HumanEval using two Qwen-family models: Qwen2.5-Coder-7B-Instruct, used in our main HumanEval experiments, and Qwen2.5-7B-Instruct, a general-purpose instruction model. For each candidate layer, we use the same 20\% correction budget and measure the overall deviation reduction defined in Equation~(5) of the main paper.
+We select the MAReuse-P filter layer through an offline evaluation on the target model, using the overall deviation reduction defined in Equation~(5) of the main paper. Figure~\ref{fig:supp-llama-filter-layer} reports the sweep for Llama-3.1-8B-Instruct on GSM8K. The reduction peaks at layer 6 and gradually decreases at deeper layers, indicating that an intermediate layer provides a better balance between reliable token reselection and the remaining depth available for correction. We therefore use layer 6 in the Llama-based experiments.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{Figures/supp_qwen_filter_layer.pdf}
-\caption{Offline evaluation of candidate filter layers on Qwen-family instruction models using HumanEval. The curves report overall deviation reduction under different reselection layers, using layer-1 correction as the baseline.}
-\label{fig:supp-qwen-filter-layer}
-\end{figure}
-
-Figure~\ref{fig:supp-qwen-filter-layer} reports the results using the same metric and visual convention as Figure~2 in the main paper. Both models exhibit a non-monotonic trend: intermediate layers achieve greater deviation reduction than layer-1 correction, whereas deeper layers leave fewer downstream layers to benefit from correction. This result supports selecting the filter layer through an offline model-specific evaluation rather than fixing it solely based on model depth. Based on this evaluation, we use layer 7 for Qwen2.5-Coder-7B-Instruct in the main HumanEval experiments and vary it only in the dedicated filter-layer ablation below.
-
-\subsection{MMLU and HumanEval Filter-Layer Ablations}
-
-We further report filter-layer ablations for MAReuse-P on MMLU and HumanEval. For MMLU, we evaluate 2--5 agent workflows with the same 25\% recomputation budget used in the main MMLU evaluation and vary only the filter layer, so the heatmap mainly reflects the placement of the re-selection operation. Figure~\ref{fig:supp-mmlu-filter-layer-ablation} shows that the average MMLU accuracy peaks at layer 6, consistent with the trend observed on GSM8K in the main paper. Wider MMLU workflows also degrade more noticeably at late layers, suggesting greater sensitivity to accumulated cache mismatch.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{Figures/supp_mmlu_filter_layer_ablation.pdf}
-\caption{Filter-layer ablation on MMLU. The heatmap reports accuracy under different agent counts, and the lower curve shows the average accuracy across agent settings.}
-\label{fig:supp-mmlu-filter-layer-ablation}
-\end{figure}
-
-We also evaluate candidate filter layers on HumanEval under 2--5 agent workflows, using the same 20\% recomputation budget as the main evaluation. Figure~\ref{fig:supp-humaneval-filter-layer-ablation} shows a less pronounced but still non-monotonic pattern on HumanEval, with average Pass@1 peaking at layer 7 (86.96\%). Together, the two task-level evaluations support using layer 6 for Llama-3.1-8B-Instruct on MMLU and layer 7 for Qwen2.5-Coder-7B-Instruct on HumanEval, consistent with choosing the filter layer through an offline model- and task-specific evaluation rather than fixing it by depth alone.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{Figures/supp_humaneval_filter_layer_ablation.pdf}
-\caption{Filter-layer ablation on HumanEval. The heatmap reports Pass@1 under different agent counts, and the lower curve shows the average across agent settings.}
-\label{fig:supp-humaneval-filter-layer-ablation}
-\end{figure}
-
-
-
-\subsection{Runtime Decomposition of MAReuse-D}
-
-We further decompose MAReuse-D into model forward, draft generation, verification update, retrieval update, and logits update. This breakdown separates target-model computation from runtime state management introduced by collaborative drafting, and helps identify whether the remaining overhead comes from candidate construction or from maintaining reusable decoding state.
-
+We repeat the offline evaluation on HumanEval with Qwen2.5-Coder-7B-Instruct and a 20\% correction budget. As Figure~\ref{fig:supp-qwen-filter-layer} shows, overall deviation reduction peaks at 0.263 at layer~6, compared with 0.186 for layer-1 correction, and declines at the deeper layers we tested. We therefore use layer~6 as the filter layer in the main HumanEval experiments.
 \begin{figure}[t]
 	\centering
-	\includegraphics[width=\columnwidth]{"Figures/stage_runtime_breakdown.pdf"}
-	\caption{Percentage of profiled generation time spent in different MAReuse-D runtime stages.}
-	\label{fig:stage-runtime-breakdown}
+	\includegraphics[width=\columnwidth]{Figures/layer_sweep_v.pdf}
+	\caption{Offline evaluation of candidate filter layers on Llama-3.1-8B-Instruct using GSM8K. The curve reports overall deviation reduction, with layer-1 correction as the baseline.}
+	\label{fig:supp-llama-filter-layer}
+\end{figure}
+\begin{figure}[t]
+	\centering
+	\includegraphics[width=\columnwidth]{Figures/supp_qwen_filter_layer_unified.pdf}
+	\caption{Overall deviation reduction by filter layer for Qwen2.5-Coder-7B-Instruct on HumanEval. The dashed line marks the layer-1 correction baseline.}
+	\label{fig:supp-qwen-filter-layer}
 \end{figure}
 
-As shown in Figure~\ref{fig:stage-runtime-breakdown}, model forward accounts for 80.70\% of the runtime, indicating that performance is primarily determined by how many accepted tokens can be amortized over each target-model invocation. Verification update contributes another 11.56\%. During tree verification, the target-model forward produces KV states for all nodes in the candidate tree, including those on subsequently rejected branches. After the accepted path is selected, the KV cache must therefore be compacted: the original context and the KV states corresponding to the accepted nodes are retained, while rejected branches are removed and the retained states are repacked into a contiguous decoding history. This operation gathers and copies both key and value states at every transformer layer, introducing substantial memory movement and making verification update considerably more expensive than draft construction.
+\subsection{Prefill Reuse on Qwen3-14B and MATH-500}
 
-Retrieval update accounts for 5.76\%, reflecting an asymmetry between retrieval and maintenance: reading a continuation is inexpensive, whereas each accepted token must update suffix-automaton transitions and advance the collaborative retrieval state. Logits update contributes 1.26\%, as it only extracts and stores reusable top-$k$ successors from already computed logits. Consequently, draft generation itself requires only 0.72\% of the runtime. These results suggest that MAReuse-D introduces little candidate-construction overhead; its main optimization opportunities lie in increasing acceptance per target-model forward and reducing verification-update overhead.
-\subsection{Accuracy Consistency of Decoding Baselines}
+To examine whether filter-layer corrected KV reuse generalizes beyond 7B/8B models and the main-paper benchmarks, we evaluate MAReuse-P on a larger model, Qwen3-14B, on the 500-problem MATH-500 benchmark~\citep{DBLP:conf/iclr/LightmanKBEBLLS24} across workflows with 2--4 agents. CacheBlend ($\ell_2$, $\rho=0.2$, $f=1$) fixes token selection at layer~1, EPIC recomputes 16-token block prefixes, and MAReuse-P ($\ell_2$, $\rho=0.2$) reselects tokens at an intermediate filter layer $f\in\{5,6,7,8\}$.
 
-Although speculative decoding verifies draft tokens with the target model, it
-may not be bitwise equivalent to autoregressive (AR) decoding on
-finite-precision hardware. AR evaluates one token at a time, whereas
-speculative decoding verifies multiple draft positions in parallel, sometimes
-with a tree attention mask. The resulting differences in tensor shapes, GPU
-kernels, and retained K/V states can slightly perturb the logits and accumulate
-across steps. When the top two tokens have nearly identical logits, these
-differences may change the \texttt{argmax} and cause the subsequent generation
-paths to diverge. Our controlled analysis confirms that parallel
-multi-token verification alone can cause this effect, while tree packing
-introduces additional numerical variation. We therefore report the accuracy of
-each decoding baseline separately.
-
-\begin{table}[h]
+\begin{table}[t]
 \centering
 \small
-\setlength{\tabcolsep}{1.8pt}
-\begin{tabular}{llccccc}
+\setlength{\tabcolsep}{6.5pt}
+\begin{tabular}{lcccc}
 \thickhline
-\textbf{Benchmark} & \textbf{Agents} & \textbf{AR} & \textbf{TR} & \textbf{RACER} & \textbf{SAMD} & \textbf{MAReuse-D} \\
+\textbf{Method} & \textbf{2A} & \textbf{3A} & \textbf{4A} & \textbf{Avg.} \\
 \hline
-\multirow{4}{*}{GSM8K}  & 2A & 84.67 & 84.22 & 83.61 & 83.92 & 83.16 \\
- & 3A & 84.37 & 83.76 & 82.55 & 84.52 & 84.07 \\
- & 4A & 84.37 & 83.31 & 84.52 & 84.22 & 83.76 \\
- & 5A & 84.07 & 84.52 & 83.76 & 84.22 & 83.76 \\
+\addlinespace[1pt]
+Full Prefill & 83.00 & 84.20 & 85.40 & 84.20 \\
 \hline
-\multirow{4}{*}{MMLU} & 2A & 64.71 & 64.05 & 62.09 & 65.35 & 64.05 \\
- & 3A & 84.31 & 84.31 & 80.39 & 82.35 & 81.05 \\
- & 4A & 80.39 & 83.01 & 83.01 & 83.01 & 81.05 \\
- & 5A & 82.35 & 83.01 & 82.35 & 80.93 & 81.05 \\
+\addlinespace[1pt]
+CacheBlend ($f=1$) & 83.00 & 83.00 & 86.00 & 84.00 \\
+EPIC (16-token) & 83.80 & \textbf{85.80} & 86.20 & 85.27 \\
 \hline
-\multirow{4}{*}{HumanEval} & 2A & 86.96 & 85.71 & 85.71 & 85.09 & 85.09 \\
- & 3A & 85.71 & 83.85 & 83.85 & 84.47 & 83.85 \\
- & 4A & 85.71 & 84.47 & 84.47 & 84.47 & 84.47 \\
- & 5A & 85.71 & 84.47 & 85.71 & 83.85 & 85.09 \\
+\addlinespace[1pt]
+MAReuse-P ($f=5$) & 83.80 & \underline{85.40} & \textbf{88.40} & \textbf{85.87} \\
+MAReuse-P ($f=6$) & \textbf{84.80} & 84.60 & 87.60 & \underline{85.67} \\
+MAReuse-P ($f=7$) & 83.60 & 84.80 & \underline{88.00} & 85.47 \\
+MAReuse-P ($f=8$) & \underline{84.40} & 84.00 & 86.40 & 84.93 \\
 \thickhline
 \end{tabular}
-\caption{Accuracy comparison of decoding baselines. AR denotes standard autoregressive decoding. TR denotes Token Recycling.}
-\label{tab:decoding-accuracy-consistency}
+\caption{Accuracy (\%) of prefill KV reuse methods on MATH-500 (500 problems) using Qwen3-14B across 2--4 agents. Among reuse methods, bold indicates the best result and underline indicates the second best.}
+\label{tab:qwen3-14b-math500}
 \end{table}
 
-Table~\ref{tab:decoding-accuracy-consistency} shows that the accuracy differences
-between AR and speculative decoding remain within a few percentage points.
-These differences reflect finite-precision decoding differences rather than
-draft tokens bypassing target-model verification. MAReuse-D remains within the
-empirical range of the other speculative baselines while providing higher
-decoding throughput.
+Table~\ref{tab:qwen3-14b-math500} shows that MAReuse-P with an intermediate filter layer ($f\in\{5,6,7,8\}$) consistently preserves---and even exceeds---Full Prefill accuracy (84.20\% avg.) while outperforming CacheBlend (84.00\% avg.). Accuracy peaks at $f=5$--$6$ (85.87\% and 85.67\%, both ahead of EPIC at 85.27\%) and remains robust across nearby layers, confirming that filter-layer selection generalizes well to a 14B model and a harder reasoning benchmark.
 
-\subsection{Consolidated MMLU 2-Agent Results}
+\subsection{Analysis of the MMLU Accuracy Anomaly}
 
-\begin{center}
+\begin{table}[t]
 \centering
 \small
 \setlength{\tabcolsep}{10pt}
@@ -739,12 +699,12 @@ decoding throughput.
 \textbf{Experiment} & \textbf{Method / setting} & \textbf{Acc.} \\
 \hline
 \multirow{6}{*}{Prefill}
- & Full Prefill + AR & 64.71 \\
- & CacheBlend + AR & 79.08 \\
- & EPIC + AR & 66.66 \\
- & RelayCaching + AR & 76.47 \\
- & KVCOMM + AR & 64.71 \\
- & MAReuse-P + AR & 81.70 \\
+ & Full Prefill & 64.71 \\
+ & CacheBlend & 79.08 \\
+ & EPIC & 66.66 \\
+ & RelayCaching & 76.47 \\
+ & KVCOMM & 64.71 \\
+ & MAReuse-P & 81.70 \\
 \hline
 \multirow{5}{*}{Decoding}
  & Autoregressive & 64.71 \\
@@ -763,19 +723,72 @@ Combined & MAReuse-P + MAReuse-D & 81.05 \\
  & Layer 28 & 80.39 \\
 \thickhline
 \end{tabular}
-\captionof{table}{Consolidated MMLU accuracy (\%) for the 2-agent workflow. AR denotes autoregressive decoding.}
+\caption{Consolidated MMLU accuracy (\%) for the 2-agent workflow.}
 \label{tab:mmlu-2a-consolidated}
-\end{center}
+\end{table}
 
-Table~\ref{tab:mmlu-2a-consolidated} consolidates the MMLU 2-agent accuracy results from the main paper and supplementary material. The large gap between full prefill and MAReuse-P should not be interpreted as evidence that approximate KV reuse generally improves model reasoning. Instead, it reflects an instability specific to the 2-agent topology, in which the final decision-maker receives only the entity-oriented output of a single upstream expert and therefore has limited option-level evidence. A diagnostic analysis of the predicted labels shows that Full Prefill + AR selects option A in 54.25\% of the questions, whereas A constitutes only 31.37\% of the ground-truth labels. MAReuse-D retains a similar A-selection rate of 53.59\%, consistent with speculative verification preserving the target model's original decision behavior. In contrast, MAReuse-P changes the intermediate states used for final decision generation and reduces the A-selection rate to 38.56\%, bringing the predicted label distribution closer to the ground-truth distribution. Its accuracy gain in this setting is therefore associated primarily with mitigating a workflow-specific option-selection bias, rather than with an intrinsic quality advantage of approximate reuse. The consistently higher results across multiple filter layers further indicate that this effect is not confined to a single layer choice, while the combined pipeline largely inherits the improved prefill behavior. EPIC has less flexibility to address this instability because it applies a fixed correction pattern, whereas KVCOMM falls back to the full-prefill behavior when cache matching fails and consequently inherits much of the same 2-agent behavior.
+Table~\ref{tab:mmlu-2a-consolidated} consolidates the stage-wise and filter-layer results for the MMLU 2-agent workflow. The large gap between Full Prefill (64.71\%) and MAReuse-P (81.70\%) should not be interpreted as evidence that approximate KV reuse generally improves model reasoning. This behavior is specific to the 2-agent topology, in which the final decision-maker receives the output of only one upstream expert and therefore has less option-level evidence than in wider workflows.
+
+To examine this behavior, we compare the predicted-label distributions. Full Prefill selects option A for 54.25\% of the questions, although A accounts for only 31.37\% of the ground-truth labels. MAReuse-D retains a similar A-selection rate of 53.59\%, consistent with target-model verification largely preserving the original decoding trajectory. In contrast, MAReuse-P reduces the A-selection rate to 38.56\%, bringing the predicted distribution closer to the ground-truth distribution. This association suggests that the accuracy gain arises primarily from alleviating a workflow-specific option-selection bias rather than from an intrinsic advantage of approximate reuse. The consistently higher results across multiple filter layers further indicate that the effect is not tied to a single layer choice, while the combined pipeline largely inherits the improved prefill behavior. KVCOMM achieves the same accuracy as Full Prefill (64.71\%), which is also consistent with its fallback mechanism: when no suitable cache match is found, KVCOMM falls back to full prefill and may therefore preserve more of the original full-prefill decision behavior.
+
+\subsection{Runtime Decomposition of MAReuse-D}
+
+We further decompose MAReuse-D into model forward, draft generation, verification update, retrieval update, and logits update. This breakdown separates target-model computation from runtime state management introduced by collaborative drafting, and helps identify whether the remaining overhead comes from candidate construction or from maintaining reusable decoding state.
+
+\begin{figure}[t]
+	\centering
+	\includegraphics[width=\columnwidth]{"Figures/stage_runtime_breakdown.pdf"}
+	\caption{Percentage of profiled generation time spent in different MAReuse-D runtime stages.}
+	\label{fig:stage-runtime-breakdown}
+\end{figure}
+
+As shown in Figure~\ref{fig:stage-runtime-breakdown}, model forward accounts for 80.70\% of the runtime, indicating that performance is primarily determined by how many accepted tokens can be amortized over each target-model invocation. Verification update contributes another 11.56\%. During tree verification, the target-model forward produces KV states for all nodes in the candidate tree, including those on subsequently rejected branches. After the accepted path is selected, the KV cache must therefore be compacted: the original context and the KV states corresponding to the accepted nodes are retained, while rejected branches are removed and the retained states are repacked into a contiguous decoding history. This operation gathers and copies both key and value states at every transformer layer, introducing substantial memory movement and making verification update considerably more expensive than draft construction.
+
+Retrieval update accounts for 5.76\%, reflecting an asymmetry between retrieval and maintenance: reading a continuation is inexpensive, whereas each accepted token must update suffix-automaton transitions and advance the collaborative retrieval state. Logits update contributes 1.26\%, as it only extracts and stores reusable top-$k$ successors from already computed logits. Consequently, draft generation itself requires only 0.72\% of the runtime. These results suggest that MAReuse-D introduces little candidate-construction overhead; its main optimization opportunities lie in increasing acceptance per target-model forward and reducing verification-update overhead.
+\subsection{Accuracy Consistency of Decoding Baselines}
+
+Although speculative decoding verifies every draft token with the target model, it is not guaranteed to be bitwise identical to autoregressive (AR) decoding on finite-precision hardware. As analyzed by \citet{DBLP:conf/nips/YuanLDXLZWSHL25}, the non-associativity of floating-point arithmetic under low-precision execution (e.g., BF16/FP16) means that changing tensor shapes or parallel reduction orders introduces small rounding discrepancies in logits that can cascade into divergent outputs even under greedy decoding. In our setting, AR evaluates a single token per step, whereas speculative decoding verifies multiple draft positions in parallel---often with a tree attention mask followed by KV-cache compaction. The resulting differences in tensor shapes, GPU kernels, reduction orders, and retained K/V states slightly perturb the target-model logits and accumulate across decoding steps. Whenever the top two candidate tokens have nearly identical logits, such perturbations can flip the \texttt{argmax} and cause subsequent generation trajectories (and downstream agent inputs) to diverge. Our controlled checks confirm that parallel multi-token verification alone already triggers this effect, while tree packing introduces additional numerical variation. We therefore report the accuracy of each decoding baseline separately in Table~\ref{tab:decoding-accuracy-consistency}.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{1.6pt}
+\begin{tabular}{llccccc}
+\thickhline
+\textbf{Benchmark} & \textbf{Agents} & \textbf{AR} & \textbf{TR} & \textbf{RACER} & \textbf{SAMD} & \textbf{MAReuse-D} \\
+\hline
+\multirow{4}{*}{GSM8K}  & 2A & 86.05 & 85.67 & 85.37 & 84.53 & 84.84 \\
+ & 3A & 84.53 & 83.62 & 84.08 & 83.70 & 84.15 \\
+ & 4A & 85.14 & 83.62 & 84.76 & 84.23 & 84.38 \\
+ & 5A & 85.52 & 84.91 & 84.61 & 84.15 & 84.46 \\
+\hline
+\multirow{4}{*}{MMLU} & 2A & 64.71 & 64.05 & 62.09 & 65.35 & 64.05 \\
+ & 3A & 84.31 & 84.31 & 80.39 & 82.35 & 81.05 \\
+ & 4A & 80.39 & 83.01 & 83.01 & 83.01 & 81.05 \\
+ & 5A & 82.35 & 83.01 & 82.35 & 80.93 & 81.05 \\
+\hline
+\multirow{4}{*}{HumanEval} & 2A & 87.20 & 85.37 & 85.98 & 85.37 & 85.37 \\
+ & 3A & 85.98 & 85.98 & 84.15 & 84.76 & 84.15 \\
+ & 4A & 85.98 & 84.76 & 84.76 & 84.76 & 84.15 \\
+ & 5A & 85.98 & 84.76 & 85.98 & 84.15 & 85.98 \\
+\thickhline
+\end{tabular}
+\caption{Accuracy comparison of decoding baselines. AR denotes standard autoregressive decoding. TR denotes Token Recycling.}
+\label{tab:decoding-accuracy-consistency}
+\end{table}
+
+Across all three benchmarks, every speculative baseline exhibits modest fluctuations relative to AR---within 1.9 percentage points on GSM8K and HumanEval, and within 4 points on the smaller MMLU subset. These differences stem from hardware-level finite-precision nondeterminism~\citep{DBLP:conf/nips/YuanLDXLZWSHL25} rather than draft tokens bypassing target-model verification, and MAReuse-D remains well within the empirical accuracy range of existing lossless speculative baselines while achieving higher decoding throughput.
 
 \section{Limitations}
 
 \paragraph{End-to-End Latency.}
-We report TTFT and decoding throughput separately rather than presenting a single end-to-end latency number. In the evaluated reasoning and code-generation workflows, each agent produces a multi-token response autoregressively, making decoding the principal serial component and typically the larger contributor to total latency. Nevertheless, accelerating prefill remains practically important. First, it directly reduces the response-initiation latency of every downstream agent. Second, prefill cost grows as downstream prompts accumulate outputs from upstream agents, so redundant prompt processing becomes increasingly expensive in wider or longer workflows. Third, shorter prefills release GPU resources earlier and can improve responsiveness and scheduling flexibility in a serving system. The exact end-to-end contribution of each stage depends on prompt and output lengths, workflow topology, batching, and the serving policy. A unified evaluation under broader serving workloads is left for future work.
+We find that decoding dominates end-to-end latency in the evaluated workflows; consequently, enabling MAReuse-D alone may achieve end-to-end throughput close to that of the combined pipeline. Prefill acceleration nevertheless remains valuable because it reduces TTFT and improves perceived responsiveness. It can also benefit prefill--decode disaggregated serving by releasing prefill workers and transferring requests to decode workers earlier. The precise end-to-end latency benefit depends on the workload and serving configuration; evaluating it under diverse serving configurations remains future work.
 
 \paragraph{Accuracy under Joint Reuse.}
-When prefill reuse and collaborative speculative decoding are enabled simultaneously, MAReuse still exhibits accuracy degradation in some settings, particularly on MMLU. Compared with the unoptimized pipeline, the combined configuration drops from 84.31\% to 80.39\% with three agents, from 80.39\% to 77.37\% with four agents, and from 82.35\% to 76.47\% with five agents. The largest observed drop is therefore 5.88 percentage points. These results indicate that MMLU is more sensitive to the accumulated numerical and representation changes introduced by the joint reuse pipeline than GSM8K and HumanEval. Thus, MAReuse should be interpreted as providing a workload-dependent quality--efficiency trade-off rather than universally preserving task accuracy. Future work will investigate confidence-aware reuse policies that selectively fall back to full prefill or standard autoregressive decoding for sensitive inputs.
+When prefill reuse and collaborative speculative decoding are enabled together, MAReuse incurs accuracy degradation in some settings, particularly on MMLU. Across the 3--5 agent MMLU workflows, the combined configuration drops by 3.02--5.88 percentage points relative to the unoptimized pipeline, with the largest drop occurring in the 5-agent setting. These results suggest that MMLU is more sensitive than GSM8K and HumanEval to the accumulated numerical and representation changes introduced by joint reuse. MAReuse therefore provides a workload-dependent quality--efficiency trade-off rather than universally preserving task accuracy. Future work will investigate confidence-aware policies that fall back to full prefill or standard autoregressive decoding for sensitive inputs.
+
+\paragraph{Model Scale.}
+Our main stage-wise and end-to-end evaluations focus on 7B/8B models, supplemented by an accuracy evaluation of MAReuse-P on Qwen3-14B (Table~\ref{tab:qwen3-14b-math500}). Even larger models (e.g., 32B and above) may exhibit different compute-to-memory ratios and reuse behavior, potentially changing both the attainable speedup and the overhead of maintaining reusable states. Full end-to-end latency profiling at 14B and larger scales remains future work.
 
 \bibliography{aaai2027}
 

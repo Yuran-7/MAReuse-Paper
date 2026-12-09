@@ -20,3 +20,6 @@
 # Generated main/supplementary PDFs in the repository root
 # (keep PDF figures under Figures/)
 /*.pdf
+
+/Figures/archive/
+/Figures/drafts/
