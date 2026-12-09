@@ -270,7 +270,7 @@ All experiments are run on a server equipped with an Intel(R) Xeon(R) Platinum 8
 
 \subsection{Evaluation Splits and Sampling}
 
-We evaluate on the full test sets of GSM8K (1,319 examples) and HumanEval (164 tasks). For MMLU, following the evaluation protocol of KVCOMM~\citep{DBLP:journals/corr/abs-2510-12872}, we randomly sample 153 questions from the MMLU validation set to keep the exhaustive multi-agent evaluation across methods and workflow widths computationally manageable. Across all benchmarks, we use the same fixed evaluation sets and order for every method and workflow width, ensuring paired comparisons on identical inputs without method-specific resampling.
+We evaluate on the full test sets of GSM8K (1,319 examples) and HumanEval (164 tasks). For MMLU, following the evaluation protocol of KVCOMM~\citep{DBLP:conf/nips/YeGMWFCLLZZC25}, we randomly sample 153 questions from the MMLU validation set to keep the exhaustive multi-agent evaluation across methods and workflow widths computationally manageable. Across all benchmarks, we use the same fixed evaluation sets and order for every method and workflow width, ensuring paired comparisons on identical inputs without method-specific resampling.
 
 \subsection{Repetition and Measurement Variability}
 
@@ -292,8 +292,8 @@ We compare MAReuse against performance bounds and state-of-the-art reuse methods
 \begin{itemize}
     \item \textbf{CacheBlend}~\citep{DBLP:conf/eurosys/YaoLLRCZD0J25}: a selective recomputation method that reuses aligned KV caches and corrects tokens with large shallow-layer KV deviations. Following the common setting, we select the top 20\% reused tokens for recomputation.
     \item \textbf{EPIC}~\citep{DBLP:conf/icml/HuHWWHZFCS025}: a position-independent context caching method that recomputes a fixed prefix window in each chunk. We implement the LegoLink correction with chunk size 16.
-    \item \textbf{RelayCaching}~\citep{DBLP:journals/corr/abs-2603-13289}: a decode-to-prefill KV reuse method that transfers KV caches produced during upstream decoding and rectifies them with profiled layer-range and sparse-token correction. We use the recommended hyperparameters from the paper.
-    \item \textbf{KVCOMM}~\citep{DBLP:journals/corr/abs-2510-12872}: a multi-agent KV communication framework that estimates prefix-conditioned KV offsets through similarity retrieval from role-specific anchor pools. We follow the default configuration of the original method and use an anchor pool size of 20 per agent role.
+    \item \textbf{RelayCaching}~\citep{pmlr-v306-geng26a}: a decode-to-prefill KV reuse method that transfers KV caches produced during upstream decoding and rectifies them with profiled layer-range and sparse-token correction. We use the recommended hyperparameters from the paper.
+    \item \textbf{KVCOMM}~\citep{DBLP:conf/nips/YeGMWFCLLZZC25}: a multi-agent KV communication framework that estimates prefix-conditioned KV offsets through similarity retrieval from role-specific anchor pools. We follow the default configuration of the original method and use an anchor pool size of 20 per agent role.
     \item \textbf{MAReuse-P}: our method with only filter-layer corrected prefill reuse enabled. We use layer 6 as the filter layer for both Llama-3.1-8B-Instruct and Qwen2.5-Coder-7B-Instruct. We use the same dataset-level ratio as the target cardinality for both the layer-1 initial selection and the filter-layer reselection; the identities of the selected tokens may change after filtering. Decoding remains standard autoregressive decoding, isolating the prefill component.
 \end{itemize}
 
@@ -311,7 +311,7 @@ We use a feed-forward directed acyclic graph (DAG) for each multi-agent workflow
 
 \subsection{Prompt Templates}
 
-Our prompt templates follow the general design of KVCOMM~\citep{DBLP:journals/corr/abs-2510-12872}, including dataset-specific agent roles and placeholder-based context injection. We make small task-formatting and output-format adjustments for MAReuse, while keeping the overall multi-agent workflow comparable. Unless otherwise stated, \placeholder{user\_question} denotes the dataset input, \placeholder{agent\_i\_current} denotes the current-round output from Agent $i$, and \placeholder{condition\_i\_current} denotes tool or execution feedback associated with Agent $i$.
+Our prompt templates follow the general design of KVCOMM~\citep{DBLP:conf/nips/YeGMWFCLLZZC25}, including dataset-specific agent roles and placeholder-based context injection. We make small task-formatting and output-format adjustments for MAReuse, while keeping the overall multi-agent workflow comparable. Unless otherwise stated, \placeholder{user\_question} denotes the dataset input, \placeholder{agent\_i\_current} denotes the current-round output from Agent $i$, and \placeholder{condition\_i\_current} denotes tool or execution feedback associated with Agent $i$.
 
 \paragraph{GSM8K}
 
