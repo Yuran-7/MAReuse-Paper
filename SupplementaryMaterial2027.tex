@@ -266,7 +266,7 @@ This section describes the experimental setting used for the main results, inclu
 
 \subsection{Experimental Environment}
 
-All experiments are run on a server equipped with an Intel(R) Xeon(R) Platinum 8470Q CPU and a single NVIDIA GeForce RTX 4090 GPU. Model inference uses bfloat16 (bf16) precision on the GPU, with the same runtime precision and serving configuration applied to all methods. The software stack is PyTorch 2.11.0 with the CUDA 13.0 runtime and Transformers 4.57.1. In Transformers, we set the decoding temperature to 0 and use greedy decoding unless otherwise stated. All latency and throughput measurements use batch size 1. We use CUDA synchronization before and after timing.
+We run the main experiments on a server equipped with an Intel(R) Xeon(R) Platinum 8470Q CPU and a single NVIDIA GeForce RTX 4090 GPU. For the Qwen3-14B evaluation on MATH-500 (Table~\ref{tab:qwen3-14b-math500}), we use an NVIDIA RTX A6000 GPU. Model inference uses bfloat16 (bf16) precision on the GPU, with the same runtime precision and serving configuration applied to all methods. The software stack is PyTorch 2.11.0 with the CUDA 13.0 runtime and Transformers 4.57.1. In Transformers, we set the decoding temperature to 0 and use greedy decoding unless otherwise stated. All latency and throughput measurements use batch size 1. We use CUDA synchronization before and after timing.
 
 \subsection{Evaluation Splits and Sampling}
 

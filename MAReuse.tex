@@ -66,9 +66,9 @@ The contributions of this work are summarized as follows:
 
 \subsection{LLM-Based Multi-Agent Collaboration}
 
-LLM-based multi-agent systems commonly use role-based interaction as the basis of collaboration. Agents' specialized roles or perspectives guide task decomposition, information exchange, debate, and result aggregation. Representative systems include CAMEL, ChatDev, and MAD \citep{DBLP:conf/nips/LiHIKG23, DBLP:conf/acl/QianLLCDL0CSCXL24, DBLP:conf/emnlp/Liang0JW00Y0T24}. Later work further studies workflow orchestration and communication structure. AutoGen supports configurable message passing and dialogue control, while MetaGPT encodes structured multi-agent workflows through standard operating procedures \citep{DBLP:journals/corr/abs-2308-08155, DBLP:conf/iclr/HongZCZCWZWYLZR24}. GPTSwarm and AgentPrune further model and optimize information flow through graph structures \citep{DBLP:conf/icml/ZhugeWKFKS24, DBLP:conf/iclr/ZhangYLYWWCY025}.
+LLM-based multi-agent systems commonly use role-based interaction as the basis of collaboration. Agents' specialized roles or perspectives guide task decomposition, information exchange, debate, and result aggregation. Representative systems include CAMEL, ChatDev, and MAD \citep{DBLP:conf/nips/LiHIKG23, DBLP:conf/acl/QianLLCDL0CSCXL24, DBLP:conf/emnlp/Liang0JW00Y0T24}. Later work further studies workflow orchestration and communication structure. AutoGen supports configurable message passing and dialogue control, while MetaGPT encodes structured multi-agent workflows through standard operating procedures \citep{wu2024autogen, DBLP:conf/iclr/HongZCZCWZWYLZR24}. GPTSwarm and AgentPrune further model and optimize information flow through graph structures \citep{DBLP:conf/icml/ZhugeWKFKS24, DBLP:conf/iclr/ZhangYLYWWCY025}.
 
-%LLM-based multi-agent systems commonly use role-based interaction as the basis of collaboration. Different agents are assigned specialized responsibilities or perspectives, which guide task decomposition, information exchange, debate, and result aggregation. Representative systems include CAMEL, ChatDev, and MAD \citep{DBLP:conf/nips/LiHIKG23, DBLP:conf/acl/QianLLCDL0CSCXL24, DBLP:conf/emnlp/Liang0JW00Y0T24}. Later work further studies workflow orchestration and communication structure. AutoGen supports configurable message passing and dialogue control, while MetaGPT encodes structured multi-agent workflows through standard operating procedures \citep{DBLP:journals/corr/abs-2308-08155, DBLP:conf/iclr/HongZCZCWZWYLZR24}. GPTSwarm and AgentPrune further model and optimize information flow through graph structures \citep{DBLP:conf/icml/ZhugeWKFKS24, DBLP:conf/iclr/ZhangYLYWWCY025}.
+%LLM-based multi-agent systems commonly use role-based interaction as the basis of collaboration. Different agents are assigned specialized responsibilities or perspectives, which guide task decomposition, information exchange, debate, and result aggregation. Representative systems include CAMEL, ChatDev, and MAD \citep{DBLP:conf/nips/LiHIKG23, DBLP:conf/acl/QianLLCDL0CSCXL24, DBLP:conf/emnlp/Liang0JW00Y0T24}. Later work further studies workflow orchestration and communication structure. AutoGen supports configurable message passing and dialogue control, while MetaGPT encodes structured multi-agent workflows through standard operating procedures \citep{wu2024autogen, DBLP:conf/iclr/HongZCZCWZWYLZR24}. GPTSwarm and AgentPrune further model and optimize information flow through graph structures \citep{DBLP:conf/icml/ZhugeWKFKS24, DBLP:conf/iclr/ZhangYLYWWCY025}.
 
 \subsection{KV Cache Reuse}
 
@@ -291,7 +291,7 @@ Further details of the local and global indexes are provided in the supplementar
 
 \begin{figure}[t]
     \centering
-    \includegraphics[width=\columnwidth]{"Figures/tree draft.pdf"}
+    \includegraphics[width=\columnwidth]{Figures/tree_draft.pdf}
     \caption{Logits-cache draft tree construction and specialization. The tree is built from cached logits and can be pruned based on verified paths from early samples.}
     \label{fig:tree-draft}
 \end{figure}

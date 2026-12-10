@@ -87,9 +87,9 @@ The contributions of this work are summarized as follows:
 
 \subsection{LLM-Based Multi-Agent Collaboration}
 
-LLM-based multi-agent systems commonly use role-based interaction as the basis of collaboration. Agents' specialized roles or perspectives guide task decomposition, information exchange, debate, and result aggregation. Representative systems include CAMEL, ChatDev, and MAD \citep{DBLP:conf/nips/LiHIKG23, DBLP:conf/acl/QianLLCDL0CSCXL24, DBLP:conf/emnlp/Liang0JW00Y0T24}. Later work further studies workflow orchestration and communication structure. AutoGen supports configurable message passing and dialogue control, while MetaGPT encodes structured multi-agent workflows through standard operating procedures \citep{DBLP:journals/corr/abs-2308-08155, DBLP:conf/iclr/HongZCZCWZWYLZR24}. GPTSwarm and AgentPrune further model and optimize information flow through graph structures \citep{DBLP:conf/icml/ZhugeWKFKS24, DBLP:conf/iclr/ZhangYLYWWCY025}.
+LLM-based multi-agent systems commonly use role-based interaction as the basis of collaboration. Agents' specialized roles or perspectives guide task decomposition, information exchange, debate, and result aggregation. Representative systems include CAMEL, ChatDev, and MAD \citep{DBLP:conf/nips/LiHIKG23, DBLP:conf/acl/QianLLCDL0CSCXL24, DBLP:conf/emnlp/Liang0JW00Y0T24}. Later work further studies workflow orchestration and communication structure. AutoGen supports configurable message passing and dialogue control, while MetaGPT encodes structured multi-agent workflows through standard operating procedures \citep{wu2024autogen, DBLP:conf/iclr/HongZCZCWZWYLZR24}. GPTSwarm and AgentPrune further model and optimize information flow through graph structures \citep{DBLP:conf/icml/ZhugeWKFKS24, DBLP:conf/iclr/ZhangYLYWWCY025}.
 
-%LLM-based multi-agent systems commonly use role-based interaction as the basis of collaboration. Different agents are assigned specialized responsibilities or perspectives, which guide task decomposition, information exchange, debate, and result aggregation. Representative systems include CAMEL, ChatDev, and MAD \citep{DBLP:conf/nips/LiHIKG23, DBLP:conf/acl/QianLLCDL0CSCXL24, DBLP:conf/emnlp/Liang0JW00Y0T24}. Later work further studies workflow orchestration and communication structure. AutoGen supports configurable message passing and dialogue control, while MetaGPT encodes structured multi-agent workflows through standard operating procedures \citep{DBLP:journals/corr/abs-2308-08155, DBLP:conf/iclr/HongZCZCWZWYLZR24}. GPTSwarm and AgentPrune further model and optimize information flow through graph structures \citep{DBLP:conf/icml/ZhugeWKFKS24, DBLP:conf/iclr/ZhangYLYWWCY025}.
+%LLM-based multi-agent systems commonly use role-based interaction as the basis of collaboration. Different agents are assigned specialized responsibilities or perspectives, which guide task decomposition, information exchange, debate, and result aggregation. Representative systems include CAMEL, ChatDev, and MAD \citep{DBLP:conf/nips/LiHIKG23, DBLP:conf/acl/QianLLCDL0CSCXL24, DBLP:conf/emnlp/Liang0JW00Y0T24}. Later work further studies workflow orchestration and communication structure. AutoGen supports configurable message passing and dialogue control, while MetaGPT encodes structured multi-agent workflows through standard operating procedures \citep{wu2024autogen, DBLP:conf/iclr/HongZCZCWZWYLZR24}. GPTSwarm and AgentPrune further model and optimize information flow through graph structures \citep{DBLP:conf/icml/ZhugeWKFKS24, DBLP:conf/iclr/ZhangYLYWWCY025}.
 
 \subsection{KV Cache Reuse}
 
@@ -131,7 +131,7 @@ Here $\operatorname{Top}_{\rho}$ returns the top-$\rho$ fraction of reused-token
 Comparison layer & $f=4$ & $f=6$ & $f=16$ & $f=24$ \\
 \hline
 \addlinespace[1pt]
-$\operatorname{Jaccard}(\mathcal S_1,\mathcal S_f)$ & 0.7425 & 0.5736 & 0.6333 & 0.4926 \\
+$\operatorname{Jaccard}(\mathcal S_1,\mathcal S_f)$ & 0.7425 & 0.6042 & 0.6333 & 0.5483 \\
 $\operatorname{Jaccard}(\mathcal S_6,\mathcal S_f)$ & 0.8397 & 1.0000 & 0.7569 & 0.6947 \\
 $\operatorname{Jaccard}(\mathcal S_{16},\mathcal S_f)$ & 0.6944 & 0.7569 & 1.0000 & 0.8971 \\
 \addlinespace[1pt]
@@ -140,7 +140,7 @@ $\operatorname{Jaccard}(\mathcal S_{16},\mathcal S_f)$ & 0.6944 & 0.7569 & 1.000
 \caption{Layer-wise drift of high-deviation token selection on HotpotQA using Llama-3.1-8B-Instruct.}
 \label{tab:layer-drift}
 \end{table}
-As shown in Table~\ref{tab:layer-drift}, the overlap between $\mathcal S_1$ and later-layer selections falls to 0.4926 at layer 24, whereas $\mathcal S_{16}$ retains a much higher overlap of 0.8971. 
+At layer~24, the high-deviation token set has a Jaccard similarity of 0.5483 with the layer-1 set and 0.8971 with the layer-16 set (Table~\ref{tab:layer-drift}).
 This indicates that layer-1 deviations are not reliable proxies for deep-layer errors, motivating token re-selection at an intermediate layer.
 
 
@@ -249,10 +249,10 @@ At layer $f-1$, MAReuse combines fresh hidden states at selected positions with 
 
 \subsection{Collaborative Speculative Decoding}
 
-Agents often extend one another's outputs within a sample and repeat role-specific patterns across samples. MAReuse-D exploits this repetition through a \emph{collaborative draft cascade}. It first searches for an exact continuation in the current sample, then in earlier outputs from the same role. If both searches miss, it builds a draft tree from cached next-token predictions. The target model verifies the resulting linear or tree-structured draft in a single forward pass.
+Agents often extend one another's outputs within a sample and repeat role-specific patterns across samples. MAReuse exploits this repetition through a \emph{collaborative draft cascade}. It first searches for an exact continuation in the current sample, then in earlier outputs from the same role. If both searches miss, it builds a draft tree from cached next-token predictions. The target model verifies the resulting linear or tree-structured draft in a single forward pass.
 
 \subsubsection{In-Sample Cross-Agent Drafting}
-Following SAM-Decoding~\citep{DBLP:conf/acl/HuWZZLCZ25}, MAReuse-D maintains a shared dynamic suffix automaton (SAM)~\citep{DBLP:journals/tcs/BlumerBHECS85} as the \textbf{local index} for the accepted token histories of agents working on the same sample. A fixed $n$-gram anchor uses the last $n$ tokens of the current prefix as its retrieval key. The SAM instead finds the longest suffix of that prefix that occurs anywhere in the indexed history, automatically using as much matching context as each decoding step provides. On GSM8K with five agents (Table~\ref{tab:local-sam-ablation}), the local SAM achieves 130.69 tokens/s and 4.38 accepted tokens per verification step, compared with 125.66 and 4.24 for the best fixed-length anchor (5-gram). For a match of at least five tokens, MAReuse-D proposes up to 40 tokens from the continuation that followed the match. Only accepted tokens enter the shared history, and the local SAM is discarded when the sample finishes.
+Following SAM-Decoding~\citep{DBLP:conf/acl/HuWZZLCZ25}, MAReuse maintains a shared dynamic suffix automaton (SAM)~\citep{DBLP:journals/tcs/BlumerBHECS85} as the \textbf{local index} for the accepted token histories of agents working on the same sample. A fixed $n$-gram anchor uses the last $n$ tokens of the current prefix as its retrieval key. The SAM instead finds the longest suffix of that prefix that occurs anywhere in the indexed history, automatically using as much matching context as each decoding step provides. On GSM8K with five agents (Table~\ref{tab:local-sam-ablation}), the local SAM achieves 130.69 tokens/s and 4.38 accepted tokens per verification step, compared with 125.66 and 4.24 for the best fixed-length anchor (5-gram). For a match of at least five tokens, MAReuse proposes up to 40 tokens from the continuation that followed the match. Only accepted tokens enter the shared history, and the local SAM is discarded when the sample finishes.
 
 \begin{table}[!t]
 \centering
@@ -273,7 +273,7 @@ Fixed 16-gram & 117.42 & 3.89 \\
 \end{table}
 
 \subsubsection{Cross-Sample Role-Aware Drafting}
-Earlier samples may still contain a reusable continuation even when the local index finds no match. As \textbf{Observation 3} shows, same-role outputs share longer token spans across samples than outputs from different roles. MAReuse-D therefore indexes each completed sample's outputs in a \textbf{global index} implemented as a hash table keyed by agent role, anchor length, and anchor tokens. Each key maps to a bounded list of continuations stored as references to the original output (output ID, start offset, end offset). At retrieval time, MAReuse-D queries the index for the current role using the last 24, 12, or 8 tokens of the prefix as the anchor, trying the longest first. If an anchor matches several continuations, MAReuse-D selects one using historical hit counts and recency. The selected tokens form a linear draft that the target model verifies in one forward pass.
+Earlier samples may still contain a reusable continuation even when the local index finds no match. As \textbf{Observation 3} shows, same-role outputs share longer token spans across samples than outputs from different roles. MAReuse therefore indexes each completed sample's outputs in a \textbf{global index} implemented as a hash table keyed by agent role, anchor length, and anchor tokens. Each key maps to a bounded list of continuations stored as references to the original output (output ID, start offset, end offset). At retrieval time, MAReuse queries the index for the current role using the last 24, 12, or 8 tokens of the prefix as the anchor, trying the longest first. If an anchor matches several continuations, MAReuse selects one using historical hit counts and recency. The selected tokens form a linear draft that the target model verifies in one forward pass.
 
 \subsubsection{Token-Level Logits-Cache Tree Fallback}
 Exact-history retrieval provides long drafts but requires a match with a previously observed sequence. When both exact retrievers miss, MAReuse falls back to a logits-cache tree. This fallback lowers the reuse granularity from complete sequences to token-level transitions, providing draft coverage even without a long history match.
@@ -282,7 +282,7 @@ Whenever the target model verifies a token, MAReuse caches its top-$k$ next-toke
 
 \begin{figure}[t]
     \centering
-    \includegraphics[width=\columnwidth]{"Figures/tree draft.pdf"}
+    \includegraphics[width=\columnwidth]{Figures/tree_draft.pdf}
     \caption{Logits-cache fallback. Cached candidates fill the tree. Accepted paths from early samples guide pruning for later samples.}
     \label{fig:tree-draft}
 \end{figure}
@@ -290,7 +290,7 @@ Whenever the target model verifies a token, MAReuse caches its top-$k$ next-toke
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{Figures/mareuse_p_total_ttft_tight.pdf}
-\caption{Average per-sample TTFT comparison of Full Prefill, KVCOMM, RelayCaching, and MAReuse-P. The x-axis denotes workflow width, i.e., the number of agents. Lower values indicate better performance.}
+\caption{Average per-sample time to first token (TTFT, ms) across workflow widths (2--5 agents) on GSM8K, MMLU, and HumanEval (lower is better). CacheBlend and EPIC have similar TTFT to MAReuse-P and are omitted for clarity.}
 \label{fig:prefill-ttft}
 \end{figure*}
 
@@ -344,7 +344,7 @@ Whenever the target model verifies a token, MAReuse caches its top-$k$ next-toke
 \addlinespace[1pt]
  & CacheBlend & 84.76 & 83.54 & 85.98 & 84.15 \\
  \addlinespace[1pt]
- & EPIC & \underline{86.59} & 85.98 & 86.59 & 84.76 \\
+ & EPIC & \underline{86.59} & \underline{85.98} & 86.59 & 84.76 \\
  \addlinespace[1pt]
  & RelayCaching & 84.76 & 82.32 & 82.93 & 82.93 \\
  \addlinespace[1pt]
@@ -353,7 +353,7 @@ Whenever the target model verifies a token, MAReuse caches its top-$k$ next-toke
  & MAReuse-P & \underline{86.59} & \textbf{86.59} & \textbf{87.80} & \textbf{88.41} \\
 \thickhline
 \end{tabular}
-\caption{Columns indicate the number of agents in the workflow, where A denotes agents. Bold indicates the best performance, and underline marks the second best.}
+\caption{Prefill reuse quality across workflow widths (2A--5A, where A denotes agents), reporting accuracy on GSM8K and MMLU and Pass@1 on HumanEval. Bold and underline mark the best and second-best reuse methods.}
 \label{tab:prefill-results}
 \end{table}
 
@@ -401,7 +401,7 @@ Whenever the target model verifies a token, MAReuse caches its top-$k$ next-toke
  & MAReuse-D & \textbf{166.01} & \textbf{131.18} & \textbf{141.13} & \textbf{132.28} \\
 \thickhline
 \end{tabular*}
-\caption{Collaborative speculative decoding improves generation throughput. Columns indicate workflow width, where A denotes agents. Bold marks the best value, and underline marks the second best.}
+\caption{Generation throughput (tokens/s) of speculative decoding methods across workflow widths (2A--5A, where A denotes agents) versus autoregressive decoding. Bold and underline mark the best and second-best methods.}
 \label{tab:decoding-results}
 \end{table}
 
