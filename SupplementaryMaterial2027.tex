@@ -96,7 +96,7 @@ This supplementary material provides additional technical details, experimental 
 
 \section{Additional Method Details}
 
-This section presents additional implementation details of MAReuse. For MAReuse-D, we first describe online construction of the local suffix automaton and its runtime retrieval and update operations, then introduce the role-aware global index and the complete decoding procedure. Finally, we discuss the memory footprint of MAReuse-P and MAReuse-D and how it scales.
+This section presents additional implementation details of MAReuse-D. We first describe online construction of the local suffix automaton and its runtime retieval and update operations, then introduce the role-aware global index and the complete decoding procedure.
 
 \subsection{Suffix Automaton Indexing}
 
@@ -253,13 +253,6 @@ Algorithm~\ref{alg:collab-decoding} composes the preceding components. At each s
 \textbf{end function}
 \end{algbox}
 
-\subsection{Memory Scope and Scaling}
-
-\textbf{MAReuse-P.} Consider a transformer, and let $N$, $n_{\mathrm{kv}}$, $d_h$, and $d$ denote its number of layers, number of KV heads, head dimension, and hidden width, respectively. For each token, the standard KV cache contains $2Nn_{\mathrm{kv}}d_h$ elements, accounting for both keys and values at every layer. MAReuse-P additionally retains one $d$-element hidden state at the input to the filter block for each reusable token. Both the KV cache and the additional hidden state use bf16 precision in our experiments. Taking Llama-3.1-8B-Instruct as an example, $N=32$, $n_{\mathrm{kv}}=8$, $d_h=128$, and $d=4096$. Its KV cache therefore occupies 128 KiB per token, whereas the additional hidden state occupies 8 KiB. The additional storage is thus 6.25\% of the KV-only footprint. Following the prompt decomposition in Equation~1 of the main paper, hidden states for fixed segments $a_i$ remain cached across samples, while those for dynamic segments $z_i$ are released after the corresponding sample completes.
-
-\textbf{MAReuse-D.} Let $T$ denote the number of tokens generated in the current sample. The sample-local SAM contains $O(T)$ states and is released when the sample completes. Retaining the top-$k$ token ids and scores at verified positions requires $O(kT)$ space in the logits cache. The role-aware global index, in contrast, persists across samples and deliberately trades memory for retrieval time: once an exact anchor has been formed, hash-table lookup takes expected $O(1)$ time. Let $H$ denote the total number of history tokens retained from completed samples, $A$ the number of configured anchor lengths, $L_{\max}$ the maximum anchor length, and $C$ the maximum number of references stored for each anchor. Across all anchor lengths, at most $AH$ anchor occurrences are indexed. Storing their keys requires $O(AHL_{\max})$ space, and their bounded reference lists require $O(AHC)$ space. The resulting space complexity is therefore $O(AH(L_{\max}+C))$. In our five-agent workflow, the measured growth of the unpruned index is approximately 0.8 MB per completed sample. For memory-constrained settings, the optional TTL-based policy removes eligible cold entries, thereby further reducing memory usage.
-
-
 \section{Experiment Details}
 
 This section describes the experimental setting used for the main results, including the multi-agent workflow, prompt templates, runtime environment, baseline implementations, and evaluation metrics.
@@ -274,7 +267,7 @@ We evaluate on the full test sets of GSM8K (1,319 examples) and HumanEval (164 t
 
 \subsection{Repetition and Measurement Variability}
 
-All methods use greedy decoding with temperature 0, fixed prompts, and a fixed evaluation order. Across repeated executions, we empirically observe identical predictions and accuracy for each configuration, resulting in no observed run-to-run accuracy variation under our setup. This observation is empirical rather than a general guarantee of bitwise determinism, as discussed in Section~C.4.
+All methods use greedy decoding with temperature 0, fixed prompts, and a fixed evaluation order. Across repeated executions, we empirically observe identical predictions and accuracy for each configuration, resulting in no observed run-to-run accuracy variation under our setup. This observation is empirical rather than a general guarantee of bitwise determinism, as discussed in Section~\ref{sec:decoding-consistency}.
 
 Each runtime configuration, defined by a method, benchmark, and workflow width, is measured over five repeated runs, with method-specific caches and indices reset before each run. For each configuration, we compute the mean and a 95\% confidence interval using Student's $t$-distribution. The evaluation contains 72 TTFT configurations, covering six methods across three benchmarks and four workflow widths ($6\times3\times4$), and 60 decoding-throughput configurations, covering five methods under the same benchmarks and workflow widths ($5\times3\times4$). The main result tables retain the mean values without displaying a separate interval in every entry. Across the TTFT configurations, the median and maximum relative 95\% confidence-interval half-widths are 1.38\% and 2.01\%, respectively. Across the decoding-throughput configurations, the corresponding values are 1.93\% and 2.82\%, respectively.
 
@@ -294,7 +287,7 @@ We compare MAReuse against performance bounds and state-of-the-art reuse methods
     \item \textbf{EPIC}~\citep{DBLP:conf/icml/HuHWWHZFCS025}: a position-independent context caching method that recomputes a fixed prefix window in each chunk. We implement the LegoLink correction with chunk size 16.
     \item \textbf{RelayCaching}~\citep{pmlr-v306-geng26a}: a decode-to-prefill KV reuse method that transfers KV caches produced during upstream decoding and rectifies them with profiled layer-range and sparse-token correction. We use the recommended hyperparameters from the paper.
     \item \textbf{KVCOMM}~\citep{DBLP:conf/nips/YeGMWFCLLZZC25}: a multi-agent KV communication framework that estimates prefix-conditioned KV offsets through similarity retrieval from role-specific anchor pools. We follow the default configuration of the original method and use an anchor pool size of 20 per agent role.
-    \item \textbf{MAReuse-P}: our method with only filter-layer corrected prefill reuse enabled. We use layer 6 as the filter layer for both Llama-3.1-8B-Instruct and Qwen2.5-Coder-7B-Instruct. We use the same dataset-level ratio as the target cardinality for both the layer-1 initial selection and the filter-layer reselection; the identities of the selected tokens may change after filtering. Decoding remains standard autoregressive decoding, isolating the prefill component.
+    \item \textbf{MAReuse-P}: our method with only filter-layer corrected prefill reuse enabled. We use layer 6 as the filter layer for both Llama-3.1-8B-Instruct and Qwen2.5-Coder-7B-Instruct. We set the recomputation ratio $\rho$ to 0.2 for both GSM8K and HumanEval and to 0.25 for MMLU. At layer~1 and again at the filter layer, we select a fraction $\rho$ of the reused tokens for recomputation. The selected tokens may differ between the two layers. Decoding remains standard autoregressive decoding, isolating the prefill component.
 \end{itemize}
 
 \noindent\textbf{Decoding reuse methods.}
@@ -745,7 +738,9 @@ We further decompose MAReuse-D into model forward, draft generation, verificatio
 As shown in Figure~\ref{fig:stage-runtime-breakdown}, model forward accounts for 80.70\% of the runtime, indicating that performance is primarily determined by how many accepted tokens can be amortized over each target-model invocation. Verification update contributes another 11.56\%. During tree verification, the target-model forward produces KV states for all nodes in the candidate tree, including those on subsequently rejected branches. After the accepted path is selected, the KV cache must therefore be compacted: the original context and the KV states corresponding to the accepted nodes are retained, while rejected branches are removed and the retained states are repacked into a contiguous decoding history. This operation gathers and copies both key and value states at every transformer layer, introducing substantial memory movement and making verification update considerably more expensive than draft construction.
 
 Retrieval update accounts for 5.76\%, reflecting an asymmetry between retrieval and maintenance: reading a continuation is inexpensive, whereas each accepted token must update suffix-automaton transitions and advance the collaborative retrieval state. Logits update contributes 1.26\%, as it only extracts and stores reusable top-$k$ successors from already computed logits. Consequently, draft generation itself requires only 0.72\% of the runtime. These results suggest that MAReuse-D introduces little candidate-construction overhead; its main optimization opportunities lie in increasing acceptance per target-model forward and reducing verification-update overhead.
+
 \subsection{Accuracy Consistency of Decoding Baselines}
+\label{sec:decoding-consistency}
 
 Although speculative decoding verifies every draft token with the target model, it is not guaranteed to be bitwise identical to autoregressive (AR) decoding on finite-precision hardware. As analyzed by \citet{DBLP:conf/nips/YuanLDXLZWSHL25}, the non-associativity of floating-point arithmetic under low-precision execution (e.g., BF16/FP16) means that changing tensor shapes or parallel reduction orders introduces small rounding discrepancies in logits that can cascade into divergent outputs even under greedy decoding. In our setting, AR evaluates a single token per step, whereas speculative decoding verifies multiple draft positions in parallel---often with a tree attention mask followed by KV-cache compaction. The resulting differences in tensor shapes, GPU kernels, reduction orders, and retained K/V states slightly perturb the target-model logits and accumulate across decoding steps. Whenever the top two candidate tokens have nearly identical logits, such perturbations can flip the \texttt{argmax} and cause subsequent generation trajectories (and downstream agent inputs) to diverge. Our controlled checks confirm that parallel multi-token verification alone already triggers this effect, while tree packing introduces additional numerical variation. We therefore report the accuracy of each decoding baseline separately in Table~\ref{tab:decoding-accuracy-consistency}.
 
@@ -778,6 +773,32 @@ Although speculative decoding verifies every draft token with the target model, 
 \end{table}
 
 Across all three benchmarks, every speculative baseline exhibits modest fluctuations relative to AR---within 1.9 percentage points on GSM8K and HumanEval, and within 4 points on the smaller MMLU subset. These differences stem from hardware-level finite-precision nondeterminism~\citep{DBLP:conf/nips/YuanLDXLZWSHL25} rather than draft tokens bypassing target-model verification, and MAReuse-D remains well within the empirical accuracy range of existing lossless speculative baselines while achieving higher decoding throughput.
+
+\subsection{Memory Footprint and Scaling}
+\label{sec:memory-footprint}
+
+Table~\ref{tab:memory-footprint} summarizes the storage used for prefill reuse and the growth of the decoding index across samples.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Component & Approx.\ memory & Stored data \\
+\midrule
+KV cache & 320 MB (GPU) & Reused keys and values \\
+MAReuse-P & 22 MB (GPU) & Filter-layer inputs \\
+MAReuse-D & 0.8 MB/sample (CPU) & Global index growth \\
+\bottomrule
+\end{tabular}
+\caption{Memory footprint for Llama-3.1-8B-Instruct in bf16 with five agents and 512 output tokens per agent. MAReuse-P adds hidden states to the retained KV cache. The CPU figure gives the growth per completed sample with pruning disabled.}
+\label{tab:memory-footprint}
+\end{table}
+
+\textbf{MAReuse-P.} Consider a transformer, and let $N$, $n_{\mathrm{kv}}$, $d_h$, and $d$ denote its number of layers, number of KV heads, head dimension, and hidden width, respectively. For each token, the standard KV cache contains $2Nn_{\mathrm{kv}}d_h$ elements, accounting for both keys and values at every layer. MAReuse-P additionally retains one $d$-element hidden state at the input to the filter block for each reusable token. Both the KV cache and the additional hidden state use bf16 precision in our experiments. Taking Llama-3.1-8B-Instruct as an example, $N=32$, $n_{\mathrm{kv}}=8$, $d_h=128$, and $d=4096$. Its KV cache therefore occupies 128 KiB per token, whereas the additional hidden state occupies 8 KiB. The additional storage is thus 6.25\% of the KV-only footprint. Following the prompt decomposition in Equation~1 of the main paper, hidden states for fixed segments $a_i$ remain cached across samples, while those for dynamic segments $z_i$ are released after the corresponding sample completes.
+
+\textbf{MAReuse-D.} Let $T$ denote the number of tokens generated in the current sample. The sample-local SAM contains $O(T)$ states and is released when the sample completes. Retaining the top-$k$ token ids and scores at verified positions requires $O(kT)$ space in the logits cache. The role-aware global index, in contrast, persists across samples and deliberately trades memory for retrieval time: once an exact anchor has been formed, hash-table lookup takes expected $O(1)$ time. Let $H$ denote the total number of history tokens retained from completed samples, $A$ the number of configured anchor lengths, $L_{\max}$ the maximum anchor length, and $C$ the maximum number of references stored for each anchor. Across all anchor lengths, at most $AH$ anchor occurrences are indexed. Storing their keys requires $O(AHL_{\max})$ space, and their bounded reference lists require $O(AHC)$ space. The resulting space complexity is therefore $O(AH(L_{\max}+C))$. In our five-agent workflow, the measured growth of the unpruned index is approximately 0.8 MB per completed sample. For memory-constrained settings, the optional TTL-based policy removes eligible cold entries, thereby further reducing memory usage.
 
 \section{Limitations}
 
